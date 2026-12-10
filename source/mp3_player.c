@@ -1,3 +1,7 @@
+/* The active music_player.c supersedes this MP3-only implementation.
+ * Keep the legacy source for reference, but do not emit duplicate symbols
+ * in normal glob-based builds. */
+#if 0
 #include <3ds.h>
 #include "mp3_player.h"
 #include "math_helpers.h"
@@ -529,3 +533,4 @@ void stop_mp3() {
     song_sz = 0;
     song_pos = 0;
 }
+#endif
