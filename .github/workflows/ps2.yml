@@ -1,0 +1,39 @@
+name: PS2 engine validation
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libmpg123-dev zlib1g-dev
+      - run: python3 ps2/tools/run_host_tests.py
+  ee:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and link full PS2 engine
+        run: |
+          image=ghcr.io/ps2dev/ps2dev@sha256:191e871c226311ab22d50d2fb44f908d429e7c5f21b2c92e9c2b3c5479bc8a56
+          docker pull "$image"
+          docker image inspect --format '{{index .RepoDigests 0}}' "$image"
+          docker run --rm -v "$PWD:/work" -w /work "$image" sh -ec 'apk add --no-cache make; mips64r5900el-ps2-elf-gcc --version; make -f Makefile.ps2-engine -j2; mips64r5900el-ps2-elf-readelf -h ps2/out/native/GeometryDashPS2.elf'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: geometrydash-ps2-elf-uncertified
+          path: ps2/out/native/GeometryDashPS2.elf
+          if-no-files-found: error
+  psp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile shared engine with official PSP toolchain
+        run: |
+          image=ghcr.io/pspdev/pspdev@sha256:d3235d66613676da8b07979d04a6f28f1330ca33f15eaa9896adb2ee3cba85ef
+          docker pull "$image"
+          docker image inspect --format '{{index .RepoDigests 0}}' "$image"
+          docker run --rm -v "$PWD:/work" -w /work "$image" sh -ec 'psp-gcc --version; make -f Makefile.psp -j2 EBOOT.PBP; test -s EBOOT.PBP'
